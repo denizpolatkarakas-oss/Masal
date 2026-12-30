@@ -1,0 +1,37 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'denizpolatkarakas@gmail.com';
+    }
+
+    function isImageUpload() {
+      return request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+    }
+
+    // Hikâye kapakları ve sayfa görselleri (herkes okuyabilir, yalnızca yönetici yükleyebilir/silebilir)
+    match /stories/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() && isImageUpload();
+      allow delete: if isAdmin();
+    }
+
+    // Bize Özel aile albümü fotoğrafları (herkes görüntüleyebilir, yalnızca yetkili yönetici yükleyebilir/silebilir)
+    match /familyPhotos/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() && isImageUpload();
+      allow delete: if isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

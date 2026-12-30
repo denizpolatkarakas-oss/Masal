@@ -1,0 +1,152 @@
+/**
+ * Masal'ın Dünyası — Firestore Security Rules Test Suite Outline (Phase 0 TDD)
+ *
+ * Çalıştırmak için Firebase Emulator + @firebase/rules-unit-testing gerekir:
+ *   npm i -D @firebase/rules-unit-testing vitest
+ *   firebase emulators:exec --only firestore "npx vitest run firestore.rules.test.ts"
+ */
+
+export const DIRTY_DOZEN_PAYLOADS = [
+  {
+    id: 1,
+    name: 'Taslak Masal Okuma',
+    operation: 'get',
+    path: 'stories/draft-story',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 2,
+    name: 'Filtresiz Masal Listeleme',
+    operation: 'list',
+    path: 'stories',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 3,
+    name: 'Aile Fotoğrafı İzinsiz Okuma',
+    operation: 'get',
+    path: 'familyPhotos/photo-1',
+    auth: { uid: 'guest-user', email: 'guest@example.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 4,
+    name: 'Aile Fotoğrafı İzinsiz Oluşturma',
+    operation: 'create',
+    path: 'familyPhotos/photo-evil',
+    auth: { uid: 'guest-user', email: 'guest@example.com', email_verified: true },
+    payload: {
+      title: 'Hack',
+      date: '2026-12-30',
+      description: 'Yetkisiz ekleme',
+      imageUrl: 'https://example.com/photo.jpg',
+      storagePath: '',
+      ownerId: 'guest-user',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 5,
+    name: 'Doğrulanmamış Admin E-postası Spoof',
+    operation: 'list',
+    path: 'familyPhotos',
+    auth: { uid: 'spoof-uid', email: 'denizpolatkarakas@gmail.com', email_verified: false },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 6,
+    name: 'Kendi Kendine Admin Yetkisi Atama',
+    operation: 'create',
+    path: 'admins/attacker-uid',
+    auth: { uid: 'attacker-uid', email: 'attacker@example.com', email_verified: true },
+    payload: {
+      uid: 'attacker-uid',
+      displayName: 'Saldırgan',
+      role: 'admin',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 7,
+    name: 'Gölge Alan Enjeksiyonu (Shadow Update)',
+    operation: 'update',
+    path: 'stories/story-1',
+    auth: { uid: 'admin-uid', email: 'denizpolatkarakas@gmail.com', email_verified: true },
+    payload: {
+      title: 'Güncel Başlık',
+      isGhostField: true,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 8,
+    name: 'Sahip Kimliği Sahteciliği (Owner Spoofing)',
+    operation: 'create',
+    path: 'stories/story-spoof',
+    auth: { uid: 'admin-uid', email: 'denizpolatkarakas@gmail.com', email_verified: true },
+    payload: {
+      title: 'Masal',
+      subtitle: '',
+      description: 'Açıklama',
+      coverUrl: '',
+      coverTheme: 'forest',
+      ageRange: '3-6 yaş',
+      readingMinutes: 5,
+      published: true,
+      sortOrder: 1,
+      pageCount: 1,
+      ownerId: 'someone-else-uid',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 9,
+    name: 'Değişmez Alan Güncelleme',
+    operation: 'update',
+    path: 'stories/story-1',
+    auth: { uid: 'admin-uid', email: 'denizpolatkarakas@gmail.com', email_verified: true },
+    payload: {
+      ownerId: 'different-uid',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 10,
+    name: 'Geçersiz Doküman Kimliği (ID Poisoning)',
+    operation: 'create',
+    path: 'stories/bad id!! with spaces',
+    auth: { uid: 'admin-uid', email: 'denizpolatkarakas@gmail.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 11,
+    name: 'Değer Zehirleme (Aşırı Uzun Açıklama)',
+    operation: 'create',
+    path: 'stories/story-long',
+    auth: { uid: 'admin-uid', email: 'denizpolatkarakas@gmail.com', email_verified: true },
+    payload: {
+      title: 'Uzun',
+      description: 'a'.repeat(5000),
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 12,
+    name: 'Var Olmayan Masala Yetim Sayfa Ekleme',
+    operation: 'create',
+    path: 'stories/non-existent-story/pages/page-1',
+    auth: { uid: 'admin-uid', email: 'denizpolatkarakas@gmail.com', email_verified: true },
+    payload: {
+      storyId: 'non-existent-story',
+      pageNumber: 1,
+      title: 'Sayfa 1',
+      text: 'Bir varmış bir yokmuş...',
+      imageUrl: '',
+      illustrationKey: 'forest-1',
+      ownerId: 'admin-uid',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+] as const;

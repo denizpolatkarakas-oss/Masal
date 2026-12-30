@@ -1,0 +1,6 @@
+{
+  "name": "Masal'ın Dünyası",
+  "description": "Birbirinden güzel resimli çocuk masalları ve aileye özel anı albümü. Tablet dostu, masalsı okuma deneyimi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

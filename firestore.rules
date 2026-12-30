@@ -1,0 +1,251 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net — Varsayılan olarak tüm erişim kapalı
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Güvenli Yardımcı Fonksiyonlar (Primitives)
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdminEmail() {
+      return isEmailVerified()
+        && request.auth.token.email == 'denizpolatkarakas@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSuperAdminEmail()
+        || (isEmailVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidUrlOrAsset(url) {
+      return url is string
+        && url.size() <= 1200
+        && (url == '' || url.matches('^(https?://.*|/src/assets/.*)$'));
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string
+        && url.size() >= 8
+        && url.size() <= 1200
+        && url.matches('^https?://.*$');
+    }
+
+    function isStoryPublished(storyId) {
+      return exists(/databases/$(database)/documents/stories/$(storyId))
+        && get(/databases/$(database)/documents/stories/$(storyId)).data.published == true;
+    }
+
+    // 3. Doğrulama Şablonları (Validation Blueprints)
+    function isValidStory(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.subtitle is string && data.subtitle.size() <= 180
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 600
+        && data.category in ['blippi', 'peppa', 'masal']
+        && isValidUrlOrAsset(data.coverUrl)
+        && data.coverTheme in ['forest', 'meadow', 'sky', 'night', 'party', 'castle']
+        && data.ageRange is string && data.ageRange.size() >= 1 && data.ageRange.size() <= 40
+        && data.readingMinutes is int && data.readingMinutes >= 1 && data.readingMinutes <= 60
+        && data.published is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.pageCount is int && data.pageCount >= 0 && data.pageCount <= 50
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoryPage(data, storyId) {
+      return data.storyId is string && data.storyId == storyId && isValidId(data.storyId)
+        && data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 50
+        && data.title is string && data.title.size() <= 120
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2500
+        && isValidUrlOrAsset(data.imageUrl)
+        && data.illustrationKey is string && data.illustrationKey.size() <= 80 && data.illustrationKey.matches('^[a-zA-Z0-9_\\-]*$')
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyPhoto(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.description is string && data.description.size() <= 1200
+        && isValidHttpsUrl(data.imageUrl)
+        && data.storagePath is string && data.storagePath.size() <= 400
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Hikâyeler Koleksiyonu (/stories/{storyId})
+    match /stories/{storyId} {
+      // Ziyaretçiler yalnızca yayınlanmış hikâyeleri okuyabilir; yöneticiler tümünü görebilir.
+      allow get: if isValidId(storyId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(storyId)
+        && incoming().keys().hasAll([
+          'title', 'subtitle', 'description', 'category', 'coverUrl', 'coverTheme',
+          'ageRange', 'readingMinutes', 'published', 'sortOrder', 'pageCount',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'title', 'subtitle', 'description', 'category', 'coverUrl', 'coverTheme',
+          'ageRange', 'readingMinutes', 'published', 'sortOrder', 'pageCount',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidStory(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(storyId)
+        && isValidStory(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subtitle', 'description', 'category', 'coverUrl', 'coverTheme',
+            'ageRange', 'readingMinutes', 'published', 'sortOrder', 'pageCount',
+            'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['published', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['pageCount', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(storyId) && isAdmin();
+
+      // 5. Hikâye Sayfaları Alt Koleksiyonu (/stories/{storyId}/pages/{pageId})
+      match /pages/{pageId} {
+        allow get: if isValidId(storyId) && isValidId(pageId)
+          && (isStoryPublished(storyId) || isAdmin());
+        allow list: if isStoryPublished(storyId) || isAdmin();
+
+        allow create: if isSignedIn()
+          && isValidId(storyId)
+          && isValidId(pageId)
+          && incoming().keys().hasAll([
+            'storyId', 'pageNumber', 'title', 'text',
+            'imageUrl', 'illustrationKey', 'ownerId', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'storyId', 'pageNumber', 'title', 'text',
+            'imageUrl', 'illustrationKey', 'ownerId', 'createdAt', 'updatedAt'
+          ])
+          && isValidStoryPage(incoming(), storyId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isAdmin()
+          && existsAfter(/databases/$(database)/documents/stories/$(storyId));
+
+        allow update: if isSignedIn()
+          && isValidId(storyId)
+          && isValidId(pageId)
+          && isValidStoryPage(incoming(), storyId)
+          && incoming().storyId == existing().storyId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isAdmin()
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'pageNumber', 'title', 'text', 'imageUrl', 'illustrationKey', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(storyId) && isValidId(pageId) && isAdmin();
+      }
+    }
+
+    // 6. Bize Özel — Aile Fotoğraf Albümü (/familyPhotos/{photoId})
+    // Herkese açık görüntülenebilir (şifresiz). Ekleme, düzenleme ve silme yalnızca doğrulanmış yöneticilere açıktır.
+    match /familyPhotos/{photoId} {
+      allow get: if isValidId(photoId) && existing().date is string;
+      allow list: if existing().date >= '1900-01-01';
+
+      allow create: if isSignedIn()
+        && isValidId(photoId)
+        && incoming().keys().hasAll([
+          'title', 'date', 'description', 'imageUrl',
+          'storagePath', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'title', 'date', 'description', 'imageUrl',
+          'storagePath', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidFamilyPhoto(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(photoId)
+        && isValidFamilyPhoto(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'date', 'description', 'imageUrl', 'storagePath', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(photoId) && isAdmin();
+    }
+
+    // 7. Yetkili Yöneticiler (/admins/{userId})
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (
+        (isSignedIn() && request.auth.uid == userId)
+        || isSuperAdminEmail()
+      );
+      allow list: if isSuperAdminEmail();
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && incoming().keys().hasAll(['uid', 'displayName', 'role', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'role', 'createdAt'])
+        && isValidAdminRecord(incoming(), userId)
+        && incoming().createdAt == request.time
+        && isSuperAdminEmail();
+
+      allow update: if false;
+      allow delete: if isValidId(userId) && isSuperAdminEmail();
+    }
+  }
+}

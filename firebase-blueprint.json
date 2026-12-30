@@ -1,0 +1,288 @@
+{
+  "entities": {
+    "Story": {
+      "title": "Story",
+      "description": "Bir çocuk hikâyesinin üst verilerini temsil eder (Blippi, Peppa Pig veya özgün masal). Sayfalar alt koleksiyonda saklanır.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Hikâyenin başlığı"
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180,
+          "description": "İsteğe bağlı kısa alt başlık"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Hikâyenin kısa özeti"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["blippi", "peppa", "masal"],
+          "description": "Hikâye kategorisi"
+        },
+        "coverUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1200,
+          "pattern": "^(|https?://.*|/src/assets/.*)$",
+          "description": "Kapak görseli adresi"
+        },
+        "coverTheme": {
+          "type": "string",
+          "enum": ["forest", "meadow", "sky", "night", "party", "castle"],
+          "description": "Görsel tema ve yedek sahne stili"
+        },
+        "ageRange": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Hedef yaş aralığı"
+        },
+        "readingMinutes": {
+          "type": "integer",
+          "description": "Tahmini okuma süresi (dakika, 1-60)"
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Ziyaretçilere açık yayın durumu"
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Listeleme sırası (0-1000)"
+        },
+        "pageCount": {
+          "type": "integer",
+          "description": "Toplam sayfa sayısı (0-50)"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Oluşturan yöneticinin UID değeri"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Sunucu oluşturma zaman damgası"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Sunucu güncelleme zaman damgası"
+        }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "description",
+        "category",
+        "coverUrl",
+        "coverTheme",
+        "ageRange",
+        "readingMinutes",
+        "published",
+        "sortOrder",
+        "pageCount",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoryPage": {
+      "title": "StoryPage",
+      "description": "Bir hikâyeye ait tek bir sayfa (görsel ve büyük Türkçe metin).",
+      "type": "object",
+      "properties": {
+        "storyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Bağlı olduğu hikâyenin kimliği"
+        },
+        "pageNumber": {
+          "type": "integer",
+          "description": "Sayfa sırası (1-50)"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Sayfa başlığı"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2500,
+          "description": "Çocuk dostu Türkçe hikâye metni"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1200,
+          "pattern": "^(|https?://.*|/src/assets/.*)$",
+          "description": "Sayfa görseli adresi"
+        },
+        "illustrationKey": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Özgün SVG sahne anahtarı"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Oluşturan yöneticinin UID değeri"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Sunucu oluşturma zaman damgası"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Sunucu güncelleme zaman damgası"
+        }
+      },
+      "required": [
+        "storyId",
+        "pageNumber",
+        "title",
+        "text",
+        "imageUrl",
+        "illustrationKey",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FamilyPhoto": {
+      "title": "FamilyPhoto",
+      "description": "Bize Özel aile anı defterindeki fotoğraf. Herkese açık görüntülenebilir; ekleme, düzenleme ve silme yalnızca yöneticilere açıktır.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Anı başlığı"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Anı tarihi (YYYY-AA-GG)"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1200,
+          "description": "Anı notu ve açıklaması"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "pattern": "^https?://.*$",
+          "description": "Firebase Storage veya HTTPS fotoğraf adresi"
+        },
+        "storagePath": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400,
+          "description": "Firebase Storage dosya yolu"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Fotoğrafı ekleyen yöneticinin UID değeri"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Sunucu oluşturma zaman damgası"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Sunucu güncelleme zaman damgası"
+        }
+      },
+      "required": [
+        "title",
+        "date",
+        "description",
+        "imageUrl",
+        "storagePath",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Yetkili yönetici kayıtları (RBAC doğrulaması için).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Yönetici UID"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Yönetici adı"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Yetki rolü"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Kayıt zamanı"
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "Çocuk hikâyeleri ana koleksiyonu. Ziyaretçiler yalnızca published == true kayıtlarını okuyabilir."
+    },
+    "/stories/{storyId}/pages/{pageId}": {
+      "schema": { "$ref": "#/entities/StoryPage" },
+      "description": "Hikâyeye ait sayfalar alt koleksiyonu. Üst hikâyenin yayın durumuna bağlıdır."
+    },
+    "/familyPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/FamilyPhoto" },
+      "description": "Bize Özel aile fotoğraf albümü. Herkese açık görüntülenebilir; yazma/düzenleme/silme yalnızca doğrulanmış yöneticilere açıktır."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Yetkili yönetici UID listesi. Kullanıcılar kendi kendine yetki atayamaz."
+    }
+  }
+}
